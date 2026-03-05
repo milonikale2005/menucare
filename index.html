@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Luna — Cycle Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --rose:    #e8a0a8;
+      --blush:   #f5dde0;
+      --deep:    #7a3045;
+      --wine:    #a34560;
+      --bg:      #fdf6f7;
+      --text:    #3a1a24;
+      --muted:   #b08090;
+      --card:    #fff9fa;
+      --border:  #f0d5da;
+      --shadow:  rgba(163,69,96,.12);
+      --fertile: #a8d5a2;
+      --ovul:    #7bc67a;
+      --period:  #e8a0a8;
+      --pms:     #c9a8d8;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    /* ── BG BLOBS ── */
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::before {
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, #f5dde080 0%, transparent 70%);
+      top: -100px; right: -100px;
+    }
+    body::after {
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, #c9a8d840 0%, transparent 70%);
+      bottom: -80px; left: -80px;
+    }
+
+    /* ── LAYOUT ── */
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; position: relative; z-index: 1; }
+
+    /* ── HEADER ── */
+    header {
+      padding: 32px 0 24px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 2rem; font-weight: 300; letter-spacing: .04em;
+      color: var(--deep);
+    }
+    .logo span { color: var(--wine); font-style: italic; }
+    .user-pill {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--card); border: 1px solid var(--border);
+      padding: 8px 16px; border-radius: 999px;
+      font-size: .82rem; color: var(--muted); cursor: pointer;
+      transition: all .2s;
+    }
+    .user-pill:hover { border-color: var(--rose); color: var(--deep); }
+    .user-pill svg { width: 16px; height: 16px; }
+    #username-display { font-weight: 500; color: var(--text); }
+
+    /* ── AUTH MODAL ── */
+    .overlay {
+      position: fixed; inset: 0;
+      background: rgba(58,26,36,.45); backdrop-filter: blur(6px);
+      z-index: 100; display: flex; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none; transition: opacity .3s;
+    }
+    .overlay.show { opacity: 1; pointer-events: all; }
+    .modal {
+      background: var(--card); border-radius: 24px;
+      padding: 40px 36px; width: 100%; max-width: 400px;
+      box-shadow: 0 24px 60px var(--shadow);
+      transform: translateY(20px); transition: transform .3s;
+    }
+    .overlay.show .modal { transform: translateY(0); }
+    .modal h2 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.8rem; font-weight: 400; color: var(--deep); margin-bottom: 6px;
+    }
+    .modal p { font-size: .85rem; color: var(--muted); margin-bottom: 24px; }
+    .field { margin-bottom: 16px; }
+    .field label { display: block; font-size: .78rem; font-weight: 500; color: var(--muted); margin-bottom: 6px; letter-spacing: .05em; text-transform: uppercase; }
+    .field input {
+      width: 100%; padding: 12px 16px;
+      background: var(--bg); border: 1.5px solid var(--border);
+      border-radius: 12px; font-size: .9rem; color: var(--text);
+      outline: none; transition: border-color .2s;
+      font-family: 'DM Sans', sans-serif;
+    }
+    .field input:focus { border-color: var(--wine); }
+    .btn {
+      width: 100%; padding: 13px;
+      background: linear-gradient(135deg, var(--wine), var(--deep));
+      color: #fff; border: none; border-radius: 12px;
+      font-size: .9rem; font-weight: 500; cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      transition: opacity .2s, transform .15s;
+    }
+    .btn:hover { opacity: .9; transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn.outline {
+      background: transparent; color: var(--wine);
+      border: 1.5px solid var(--border); margin-top: 10px;
+    }
+    .toggle-auth { font-size: .82rem; color: var(--muted); text-align: center; margin-top: 14px; }
+    .toggle-auth a { color: var(--wine); cursor: pointer; text-decoration: none; font-weight: 500; }
+    .err { font-size: .8rem; color: #c0392b; margin-top: 8px; min-height: 18px; }
+
+    /* ── TABS ── */
+    .tabs { display: flex; gap: 4px; background: var(--blush); border-radius: 14px; padding: 4px; margin-bottom: 28px; }
+    .tab {
+      flex: 1; padding: 10px; border: none; background: transparent;
+      border-radius: 11px; font-family: 'DM Sans', sans-serif;
+      font-size: .85rem; font-weight: 500; color: var(--muted);
+      cursor: pointer; transition: all .2s;
+    }
+    .tab.active { background: var(--card); color: var(--deep); box-shadow: 0 2px 8px var(--shadow); }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 20px; padding: 28px;
+      box-shadow: 0 4px 20px var(--shadow);
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.3rem; font-weight: 400; color: var(--deep);
+      margin-bottom: 20px; display: flex; align-items: center; gap: 8px;
+    }
+
+    /* ── LOG FORM ── */
+    .log-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media(max-width:600px){ .log-grid { grid-template-columns: 1fr; } }
+    .form-group label {
+      display: block; font-size: .75rem; font-weight: 500;
+      color: var(--muted); margin-bottom: 6px;
+      letter-spacing: .05em; text-transform: uppercase;
+    }
+    .form-group input, .form-group select {
+      width: 100%; padding: 11px 14px;
+      background: var(--bg); border: 1.5px solid var(--border);
+      border-radius: 11px; font-size: .88rem; color: var(--text);
+      outline: none; transition: border-color .2s;
+      font-family: 'DM Sans', sans-serif;
+    }
+    .form-group input:focus, .form-group select:focus { border-color: var(--wine); }
+    .submit-btn {
+      margin-top: 20px; padding: 13px 28px;
+      background: linear-gradient(135deg, var(--wine), var(--deep));
+      color: #fff; border: none; border-radius: 12px;
+      font-size: .9rem; font-weight: 500; cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      transition: opacity .2s, transform .15s;
+    }
+    .submit-btn:hover { opacity: .9; transform: translateY(-1px); }
+
+    /* ── CALENDAR ── */
+    .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .cal-title { font-family: 'Cormorant Garamond', serif; font-size: 1.15rem; color: var(--deep); }
+    .cal-arrow {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: var(--blush); border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--deep); transition: background .2s;
+    }
+    .cal-arrow:hover { background: var(--border); }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-day-name {
+      text-align: center; font-size: .72rem; font-weight: 500;
+      color: var(--muted); padding: 4px 0; letter-spacing: .06em;
+    }
+    .cal-day {
+      aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+      border-radius: 50%; font-size: .82rem; cursor: pointer;
+      transition: all .15s; position: relative;
+    }
+    .cal-day:hover:not(.empty) { background: var(--blush); }
+    .cal-day.empty { pointer-events: none; }
+    .cal-day.today { font-weight: 700; color: var(--deep); }
+    .cal-day.today::after {
+      content: ''; position: absolute; bottom: 3px;
+      width: 4px; height: 4px; background: var(--wine); border-radius: 50%;
+    }
+    .cal-day.period { background: var(--period); color: var(--deep); }
+    .cal-day.fertile { background: var(--fertile); color: #2a5a28; }
+    .cal-day.ovulation { background: var(--ovul); color: #fff; }
+    .cal-day.pms { background: var(--pms); color: #4a2060; }
+    .cal-day.predicted { opacity: .55; }
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: .76rem; color: var(--muted); }
+    .legend-dot { width: 12px; height: 12px; border-radius: 50%; }
+
+    /* ── STATS ── */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; }
+    .stat-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px 16px; text-align: center;
+    }
+    .stat-val {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 2rem; font-weight: 300; color: var(--deep); line-height: 1;
+    }
+    .stat-label { font-size: .75rem; color: var(--muted); margin-top: 4px; font-weight: 500; letter-spacing: .04em; }
+
+    /* ── NEXT CYCLE BANNER ── */
+    .next-banner {
+      background: linear-gradient(135deg, var(--wine) 0%, var(--deep) 100%);
+      color: #fff; border-radius: 16px; padding: 20px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 20px; flex-wrap: wrap; gap: 12px;
+    }
+    .next-banner .label { font-size: .78rem; opacity: .75; letter-spacing: .05em; text-transform: uppercase; }
+    .next-banner .val { font-family: 'Cormorant Garamond', serif; font-size: 1.6rem; font-weight: 300; }
+    .next-banner .days-pill {
+      background: rgba(255,255,255,.18); border-radius: 999px;
+      padding: 6px 16px; font-size: .82rem; font-weight: 500;
+    }
+
+    /* ── HISTORY ── */
+    .history-list { display: flex; flex-direction: column; gap: 10px; }
+    .history-item {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 8px;
+    }
+    .history-date { font-weight: 500; font-size: .88rem; color: var(--deep); }
+    .history-meta { font-size: .78rem; color: var(--muted); }
+    .badge {
+      display: inline-flex; align-items: center;
+      padding: 3px 10px; border-radius: 999px;
+      font-size: .72rem; font-weight: 500;
+    }
+    .badge.flow-light { background: #fce8eb; color: #a34560; }
+    .badge.flow-medium { background: #f5c8d0; color: #7a3045; }
+    .badge.flow-heavy { background: #e8a0b0; color: #5a1a2e; }
+    .del-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); font-size: .8rem; padding: 4px 8px;
+      border-radius: 8px; transition: all .15s;
+    }
+    .del-btn:hover { background: #fee; color: #c0392b; }
+
+    /* ── REPORT ── */
+    .report-section { margin-bottom: 24px; }
+    .report-section h3 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.1rem; color: var(--deep); margin-bottom: 12px;
+      border-bottom: 1px solid var(--border); padding-bottom: 8px;
+    }
+    .report-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: .86rem; }
+    .report-row:last-child { border-bottom: none; }
+    .report-key { color: var(--muted); }
+    .report-val { font-weight: 500; color: var(--text); }
+    .insight-box {
+      background: linear-gradient(135deg, #fff0f3, #fff6fb);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; font-size: .84rem; color: var(--text);
+      line-height: 1.6; margin-bottom: 10px;
+    }
+    .insight-box::before { content: '✦ '; color: var(--wine); }
+    .export-btn {
+      padding: 11px 24px;
+      background: transparent; border: 1.5px solid var(--wine);
+      color: var(--wine); border-radius: 12px;
+      font-size: .88rem; font-weight: 500; cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      transition: all .2s;
+    }
+    .export-btn:hover { background: var(--wine); color: #fff; }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--deep); color: #fff; padding: 11px 22px;
+      border-radius: 999px; font-size: .85rem; z-index: 999;
+      opacity: 0; transition: all .3s; pointer-events: none; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ── TAB PANELS ── */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* ── LOADING ── */
+    .loading { text-align: center; padding: 40px; color: var(--muted); font-size: .9rem; }
+
+    /* ── SETTINGS ── */
+    .settings-row { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--border); }
+    .settings-row:last-child { border-bottom: none; }
+    .settings-key { font-size: .86rem; color: var(--text); }
+    .settings-desc { font-size: .76rem; color: var(--muted); margin-top: 2px; }
+    .logout-btn {
+      margin-top: 20px; padding: 11px 24px;
+      background: transparent; border: 1.5px solid #e0a0a0;
+      color: #c0392b; border-radius: 12px;
+      font-size: .88rem; font-weight: 500; cursor: pointer;
+      font-family: 'DM Sans', sans-serif; transition: all .2s;
+    }
+    .logout-btn:hover { background: #c0392b; color: #fff; border-color: #c0392b; }
+  </style>
+</head>
+<body>
+
+<!-- AUTH OVERLAY -->
+<div class="overlay" id="authOverlay">
+  <div class="modal">
+    <h2 id="authTitle">Welcome back</h2>
+    <p id="authSub">Sign in to continue tracking your cycle</p>
+    <div class="field"><label>Email</label><input type="email" id="authEmail" placeholder="you@example.com"/></div>
+    <div class="field"><label>Password</label><input type="password" id="authPass" placeholder="••••••••"/></div>
+    <div class="field" id="nameField" style="display:none"><label>Name</label><input type="text" id="authName" placeholder="Your first name"/></div>
+    <div class="err" id="authErr"></div>
+    <button class="btn" id="authSubmit">Sign In</button>
+    <div class="toggle-auth">Don't have an account? <a id="authToggle">Create one</a></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- MAIN APP -->
+<div class="wrap">
+  <header>
+    <div class="logo"><span>Luna</span> Cycle</div>
+    <div class="user-pill" id="userPill" onclick="showAuth()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+      <span id="username-display">Sign In</span>
+    </div>
+  </header>
+
+  <div id="appContent" style="display:none">
+    <!-- NEXT PERIOD BANNER -->
+    <div class="next-banner" id="nextBanner" style="display:none">
+      <div>
+        <div class="label">Next Period Expected</div>
+        <div class="val" id="nextPeriodDate">—</div>
+      </div>
+      <div class="days-pill" id="nextPeriodDays">— days away</div>
+    </div>
+
+    <!-- TABS -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('log')">📝 Log</button>
+      <button class="tab" onclick="switchTab('calendar')">📅 Calendar</button>
+      <button class="tab" onclick="switchTab('stats')">📊 Stats</button>
+      <button class="tab" onclick="switchTab('report')">📄 Report</button>
+      <button class="tab" onclick="switchTab('settings')">⚙️ Settings</button>
+    </div>
+
+    <!-- LOG -->
+    <div class="panel active" id="panel-log">
+      <div class="card">
+        <div class="card-title">🌸 Log Your Cycle</div>
+        <div class="log-grid">
+          <div class="form-group">
+            <label>Period Start Date</label>
+            <input type="date" id="logStart"/>
+          </div>
+          <div class="form-group">
+            <label>Period End Date</label>
+            <input type="date" id="logEnd"/>
+          </div>
+          <div class="form-group">
+            <label>Flow Intensity</label>
+            <select id="logFlow">
+              <option value="light">Light</option>
+              <option value="medium" selected>Medium</option>
+              <option value="heavy">Heavy</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Pain Level (1–10)</label>
+            <input type="number" id="logPain" min="1" max="10" placeholder="e.g. 4"/>
+          </div>
+          <div class="form-group">
+            <label>Mood</label>
+            <select id="logMood">
+              <option value="">— Select —</option>
+              <option>Happy</option><option>Calm</option><option>Anxious</option>
+              <option>Sad</option><option>Irritable</option><option>Tired</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Symptoms</label>
+            <input type="text" id="logSymptoms" placeholder="cramps, headache…"/>
+          </div>
+        </div>
+        <button class="submit-btn" onclick="saveCycle()">Save Entry</button>
+      </div>
+
+      <!-- HISTORY -->
+      <div class="card">
+        <div class="card-title">🗂 History</div>
+        <div class="history-list" id="historyList"><div class="loading">Loading…</div></div>
+      </div>
+    </div>
+
+    <!-- CALENDAR -->
+    <div class="panel" id="panel-calendar">
+      <div class="card">
+        <div class="card-title">📅 Cycle Calendar</div>
+        <div class="cal-nav">
+          <button class="cal-arrow" onclick="changeMonth(-1)">‹</button>
+          <div class="cal-title" id="calTitle"></div>
+          <button class="cal-arrow" onclick="changeMonth(1)">›</button>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--period)"></div> Period</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--fertile)"></div> Fertile</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--ovul)"></div> Ovulation</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--pms)"></div> PMS</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STATS -->
+    <div class="panel" id="panel-stats">
+      <div class="card">
+        <div class="card-title">📊 Cycle Statistics</div>
+        <div class="stats-grid" id="statsGrid">
+          <div class="stat-box"><div class="stat-val" id="s-avgCycle">—</div><div class="stat-label">Avg Cycle Length</div></div>
+          <div class="stat-box"><div class="stat-val" id="s-avgPeriod">—</div><div class="stat-label">Avg Period Days</div></div>
+          <div class="stat-box"><div class="stat-val" id="s-totalLogs">—</div><div class="stat-label">Total Cycles Logged</div></div>
+          <div class="stat-box"><div class="stat-val" id="s-avgPain">—</div><div class="stat-label">Avg Pain Level</div></div>
+          <div class="stat-box"><div class="stat-val" id="s-shortCycle">—</div><div class="stat-label">Shortest Cycle</div></div>
+          <div class="stat-box"><div class="stat-val" id="s-longCycle">—</div><div class="stat-label">Longest Cycle</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REPORT -->
+    <div class="panel" id="panel-report">
+      <div class="card">
+        <div class="card-title">📄 Health Report</div>
+        <div id="reportContent"><div class="loading">No data yet. Log at least one cycle.</div></div>
+        <button class="export-btn" onclick="exportReport()" style="margin-top:16px">Download Report (TXT)</button>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="panel" id="panel-settings">
+      <div class="card">
+        <div class="card-title">⚙️ Settings</div>
+        <div class="settings-row">
+          <div>
+            <div class="settings-key">Cycle Length (days)</div>
+            <div class="settings-desc">Used for predictions if not enough data</div>
+          </div>
+          <input type="number" id="setCycleLen" min="21" max="45" value="28"
+            style="width:70px;text-align:center;padding:8px;border:1.5px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);outline:none"/>
+        </div>
+        <div class="settings-row">
+          <div>
+            <div class="settings-key">Period Duration (days)</div>
+            <div class="settings-desc">Average length of your period</div>
+          </div>
+          <input type="number" id="setPeriodLen" min="2" max="10" value="5"
+            style="width:70px;text-align:center;padding:8px;border:1.5px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);outline:none"/>
+        </div>
+        <button class="submit-btn" onclick="saveSettings()">Save Settings</button>
+        <br/>
+        <button class="logout-btn" onclick="logout()">Sign Out</button>
+      </div>
+    </div>
+
+  </div><!-- /appContent -->
+</div><!-- /wrap -->
+
+<!-- FIREBASE -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+         onAuthStateChanged, signOut, updateProfile }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc,
+         query, where, orderBy, setDoc, getDoc }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+// ── CONFIG: replace with your Firebase project config ──
+const firebaseConfig = {
+  apiKey: "AIzaSyCz2nHefw4U0Z4AGTJy9rqPhTr7nAiTc6E",
+  authDomain: "menucare-b4273.firebaseapp.com",
+  projectId: "menucare-b4273",
+  storageBucket: "menucare-b4273.firebasestorage.app",
+  messagingSenderId: "492291918894",
+  appId: "1:492291918894:web:dd7788323207bdde0223bf"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db   = getFirestore(app);
+
+// ─── Global State ───
+let currentUser = null;
+let cycles = [];
+let settings = { cycleLen: 28, periodLen: 5 };
+let calMonth = new Date();
+
+// ─── AUTH HELPERS ───
+window.showAuth = () => document.getElementById('authOverlay').classList.add('show');
+window.hideAuth = () => document.getElementById('authOverlay').classList.remove('show');
+
+let authMode = 'signin';
+document.getElementById('authToggle').onclick = () => {
+  authMode = authMode === 'signin' ? 'signup' : 'signin';
+  document.getElementById('authTitle').textContent  = authMode === 'signin' ? 'Welcome back' : 'Create account';
+  document.getElementById('authSub').textContent    = authMode === 'signin' ? 'Sign in to continue' : 'Start tracking your cycle';
+  document.getElementById('authSubmit').textContent = authMode === 'signin' ? 'Sign In' : 'Create Account';
+  document.getElementById('nameField').style.display = authMode === 'signup' ? 'block' : 'none';
+  document.getElementById('authErr').textContent = '';
+};
+
+document.getElementById('authSubmit').onclick = async () => {
+  const email = document.getElementById('authEmail').value.trim();
+  const pass  = document.getElementById('authPass').value;
+  const name  = document.getElementById('authName').value.trim();
+  const errEl = document.getElementById('authErr');
+  errEl.textContent = '';
+  try {
+    if (authMode === 'signup') {
+      const cred = await createUserWithEmailAndPassword(auth, email, pass);
+      await updateProfile(cred.user, { displayName: name || email.split('@')[0] });
+    } else {
+      await signInWithEmailAndPassword(auth, email, pass);
+    }
+    hideAuth();
+  } catch(e) {
+    errEl.textContent = e.message.replace('Firebase: ', '');
+  }
+};
+
+// Close overlay clicking outside modal
+document.getElementById('authOverlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('authOverlay') && currentUser) hideAuth();
+});
+
+// ─── AUTH STATE ───
+onAuthStateChanged(auth, async user => {
+  currentUser = user;
+  if (user) {
+    document.getElementById('username-display').textContent = user.displayName || user.email.split('@')[0];
+    document.getElementById('appContent').style.display = 'block';
+    hideAuth();
+    await loadSettings();
+    await loadCycles();
+    renderAll();
+  } else {
+    document.getElementById('username-display').textContent = 'Sign In';
+    document.getElementById('appContent').style.display = 'none';
+    showAuth();
+  }
+});
+
+window.logout = async () => {
+  await signOut(auth);
+  cycles = [];
+};
+
+// ─── FIRESTORE ───
+async function loadSettings() {
+  try {
+    const snap = await getDoc(doc(db, 'settings', currentUser.uid));
+    if (snap.exists()) {
+      settings = { ...settings, ...snap.data() };
+      document.getElementById('setCycleLen').value  = settings.cycleLen;
+      document.getElementById('setPeriodLen').value = settings.periodLen;
+    }
+  } catch(e) {}
+}
+
+window.saveSettings = async () => {
+  settings.cycleLen  = parseInt(document.getElementById('setCycleLen').value)  || 28;
+  settings.periodLen = parseInt(document.getElementById('setPeriodLen').value) || 5;
+  await setDoc(doc(db, 'settings', currentUser.uid), settings);
+  toast('Settings saved ✓');
+  renderAll();
+};
+
+async function loadCycles() {
+  const q = query(collection(db, 'cycles'), where('uid','==',currentUser.uid), orderBy('startDate','desc'));
+  const snap = await getDocs(q);
+  cycles = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+window.saveCycle = async () => {
+  const start    = document.getElementById('logStart').value;
+  const end      = document.getElementById('logEnd').value;
+  const flow     = document.getElementById('logFlow').value;
+  const pain     = parseInt(document.getElementById('logPain').value) || 0;
+  const mood     = document.getElementById('logMood').value;
+  const symptoms = document.getElementById('logSymptoms').value.trim();
+  if (!start) { toast('Please select a start date'); return; }
+  const entry = { uid: currentUser.uid, startDate: start, endDate: end || start, flow, pain, mood, symptoms, createdAt: Date.now() };
+  const ref = await addDoc(collection(db, 'cycles'), entry);
+  cycles.unshift({ id: ref.id, ...entry });
+  // reset
+  ['logStart','logEnd','logPain','logSymptoms'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('logFlow').value = 'medium';
+  document.getElementById('logMood').value = '';
+  toast('Entry saved ✓');
+  renderAll();
+};
+
+window.deleteCycle = async (id) => {
+  await deleteDoc(doc(db, 'cycles', id));
+  cycles = cycles.filter(c => c.id !== id);
+  toast('Entry deleted');
+  renderAll();
+};
+
+// ─── RENDER ALL ───
+function renderAll() {
+  renderBanner();
+  renderHistory();
+  renderCalendar();
+  renderStats();
+  renderReport();
+}
+
+// ─── CYCLE MATH ───
+function cycleLengths() {
+  if (cycles.length < 2) return [];
+  const sorted = [...cycles].sort((a,b) => a.startDate.localeCompare(b.startDate));
+  const lens = [];
+  for (let i = 1; i < sorted.length; i++) {
+    const d = (new Date(sorted[i].startDate) - new Date(sorted[i-1].startDate)) / 864e5;
+    if (d > 10 && d < 60) lens.push(Math.round(d));
+  }
+  return lens;
+}
+
+function avgCycleLen() {
+  const l = cycleLengths();
+  return l.length ? Math.round(l.reduce((a,b)=>a+b,0)/l.length) : settings.cycleLen;
+}
+
+function avgPeriodDays() {
+  const valid = cycles.filter(c => c.endDate && c.endDate !== c.startDate);
+  if (!valid.length) return settings.periodLen;
+  const ds = valid.map(c => Math.round((new Date(c.endDate) - new Date(c.startDate))/864e5) + 1);
+  return Math.round(ds.reduce((a,b)=>a+b,0)/ds.length);
+}
+
+function predictedDates(monthYear) {
+  if (!cycles.length) return { period:[], fertile:[], ovulation:[], pms:[] };
+  const sorted = [...cycles].sort((a,b) => a.startDate.localeCompare(b.startDate));
+  const lastStart = new Date(sorted[sorted.length-1].startDate);
+  const cl = avgCycleLen();
+  const pd = avgPeriodDays();
+  const y = monthYear.getFullYear(), m = monthYear.getMonth();
+
+  const period=[]; const fertile=[]; const ovulation=[]; const pms=[];
+
+  // Generate next ~6 cycles ahead and past cycles
+  for (let i = -6; i <= 6; i++) {
+    const cycleStart = new Date(lastStart);
+    cycleStart.setDate(cycleStart.getDate() + i * cl);
+
+    // Period days
+    for (let d = 0; d < pd; d++) {
+      const dt = new Date(cycleStart); dt.setDate(dt.getDate() + d);
+      if (dt.getFullYear() === y && dt.getMonth() === m) period.push(fmt(dt));
+    }
+    // Ovulation: day 14 from start
+    const ov = new Date(cycleStart); ov.setDate(ov.getDate() + 14);
+    if (ov.getFullYear() === y && ov.getMonth() === m) ovulation.push(fmt(ov));
+    // Fertile: -3 to +1 around ovulation
+    for (let d = -3; d <= 1; d++) {
+      const ft = new Date(ov); ft.setDate(ft.getDate() + d);
+      if (ft.getFullYear() === y && ft.getMonth() === m && !ovulation.includes(fmt(ft))) fertile.push(fmt(ft));
+    }
+    // PMS: 5–2 days before next period
+    for (let d = -5; d <= -2; d++) {
+      const pm = new Date(cycleStart); pm.setDate(pm.getDate() + cl + d);
+      if (pm.getFullYear() === y && pm.getMonth() === m) pms.push(fmt(pm));
+    }
+  }
+
+  // Overlay actual logged period days
+  cycles.forEach(c => {
+    let cur = new Date(c.startDate);
+    const end = new Date(c.endDate || c.startDate);
+    while (cur <= end) {
+      const key = fmt(cur);
+      if (!period.includes(key)) period.push(key);
+      cur.setDate(cur.getDate()+1);
+    }
+  });
+
+  return { period, fertile, ovulation, pms };
+}
+
+function nextPeriod() {
+  if (!cycles.length) return null;
+  const sorted = [...cycles].sort((a,b) => a.startDate.localeCompare(b.startDate));
+  const lastStart = new Date(sorted[sorted.length-1].startDate);
+  const cl = avgCycleLen();
+  const next = new Date(lastStart); next.setDate(next.getDate() + cl);
+  return next;
+}
+
+function fmt(d) {
+  return d.toISOString().split('T')[0];
+}
+
+// ─── BANNER ───
+function renderBanner() {
+  const np = nextPeriod();
+  if (!np) return;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const diff = Math.round((np - today) / 864e5);
+  document.getElementById('nextBanner').style.display = 'flex';
+  document.getElementById('nextPeriodDate').textContent = np.toLocaleDateString('en-US',{month:'long',day:'numeric'});
+  document.getElementById('nextPeriodDays').textContent = diff < 0 ? `${Math.abs(diff)}d overdue` : diff === 0 ? 'Today' : `${diff} days away`;
+}
+
+// ─── HISTORY ───
+function renderHistory() {
+  const el = document.getElementById('historyList');
+  if (!cycles.length) { el.innerHTML = '<div class="loading">No cycles logged yet.</div>'; return; }
+  el.innerHTML = cycles.slice(0,20).map(c => `
+    <div class="history-item">
+      <div>
+        <div class="history-date">${fmtReadable(c.startDate)}${c.endDate && c.endDate !== c.startDate ? ' – ' + fmtReadable(c.endDate) : ''}</div>
+        <div class="history-meta">${c.mood ? c.mood + ' · ' : ''}${c.symptoms ? c.symptoms + ' · ' : ''}Pain: ${c.pain || '—'}/10</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span class="badge flow-${c.flow}">${c.flow}</span>
+        <button class="del-btn" onclick="deleteCycle('${c.id}')">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+function fmtReadable(s) {
+  return new Date(s + 'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+}
+
+// ─── CALENDAR ───
+window.changeMonth = (dir) => {
+  calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + dir, 1);
+  renderCalendar();
+};
+
+function renderCalendar() {
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  document.getElementById('calTitle').textContent = calMonth.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+  const { period, fertile, ovulation, pms } = predictedDates(calMonth);
+  const todayStr = fmt(new Date());
+  const firstDay = new Date(y,m,1).getDay();
+  const daysInMonth = new Date(y,m+1,0).getDate();
+  const days = ['Su','Mo','Tu','We','Th','Fr','Sa'];
+  let html = days.map(d=>`<div class="cal-day-name">${d}</div>`).join('');
+  for (let i=0;i<firstDay;i++) html += '<div class="cal-day empty"></div>';
+  for (let d=1;d<=daysInMonth;d++) {
+    const dateStr = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    let cls = 'cal-day';
+    if (dateStr === todayStr) cls += ' today';
+    if (period.includes(dateStr))    cls += ' period';
+    else if (ovulation.includes(dateStr)) cls += ' ovulation';
+    else if (fertile.includes(dateStr))   cls += ' fertile';
+    else if (pms.includes(dateStr))       cls += ' pms';
+    // Mark future predictions as dimmer
+    if (dateStr > todayStr && (period.includes(dateStr)||fertile.includes(dateStr)||ovulation.includes(dateStr)||pms.includes(dateStr))) cls += ' predicted';
+    html += `<div class="${cls}">${d}</div>`;
+  }
+  document.getElementById('calGrid').innerHTML = html;
+}
+
+// ─── STATS ───
+function renderStats() {
+  const cl = cycleLengths();
+  document.getElementById('s-avgCycle').textContent  = avgCycleLen() + 'd';
+  document.getElementById('s-avgPeriod').textContent = avgPeriodDays() + 'd';
+  document.getElementById('s-totalLogs').textContent = cycles.length;
+  const pains = cycles.filter(c=>c.pain).map(c=>c.pain);
+  document.getElementById('s-avgPain').textContent  = pains.length ? (pains.reduce((a,b)=>a+b,0)/pains.length).toFixed(1) : '—';
+  document.getElementById('s-shortCycle').textContent = cl.length ? Math.min(...cl)+'d' : '—';
+  document.getElementById('s-longCycle').textContent  = cl.length ? Math.max(...cl)+'d' : '—';
+}
+
+// ─── REPORT ───
+function renderReport() {
+  const el = document.getElementById('reportContent');
+  if (!cycles.length) { el.innerHTML = '<div class="loading">No data yet. Log at least one cycle.</div>'; return; }
+  const cl = cycleLengths();
+  const cl_avg = avgCycleLen();
+  const pd_avg = avgPeriodDays();
+  const np = nextPeriod();
+  const pains = cycles.filter(c=>c.pain).map(c=>c.pain);
+  const avgPain = pains.length ? (pains.reduce((a,b)=>a+b,0)/pains.length).toFixed(1) : 'N/A';
+  const moods = cycles.filter(c=>c.mood).map(c=>c.mood);
+  const moodCount = moods.reduce((acc,m)=>{acc[m]=(acc[m]||0)+1;return acc;},{});
+  const topMood = Object.entries(moodCount).sort((a,b)=>b[1]-a[1])[0];
+  const regularity = cl.length > 1 ? (Math.max(...cl)-Math.min(...cl) <= 7 ? 'Regular' : 'Irregular') : 'Insufficient data';
+
+  const insights = [];
+  if (cl_avg < 21) insights.push('Your cycles are shorter than average (< 21 days). Consider discussing with a healthcare provider.');
+  else if (cl_avg > 35) insights.push('Your cycles are longer than average (> 35 days). Consider discussing with a healthcare provider.');
+  else insights.push('Your average cycle length is within the typical range (21–35 days).');
+  if (parseFloat(avgPain) >= 7) insights.push('You\'ve reported high pain levels. Discuss with your doctor about pain management options.');
+  if (regularity === 'Regular') insights.push('Your cycles appear regular — great for predicting upcoming periods!');
+  if (topMood) insights.push(`Your most common mood during your cycle is "${topMood[0]}".`);
+
+  el.innerHTML = `
+    <div class="report-section">
+      <h3>Cycle Overview</h3>
+      <div class="report-row"><span class="report-key">Total cycles logged</span><span class="report-val">${cycles.length}</span></div>
+      <div class="report-row"><span class="report-key">Average cycle length</span><span class="report-val">${cl_avg} days</span></div>
+      <div class="report-row"><span class="report-key">Average period duration</span><span class="report-val">${pd_avg} days</span></div>
+      <div class="report-row"><span class="report-key">Shortest cycle</span><span class="report-val">${cl.length ? Math.min(...cl)+' days' : 'N/A'}</span></div>
+      <div class="report-row"><span class="report-key">Longest cycle</span><span class="report-val">${cl.length ? Math.max(...cl)+' days' : 'N/A'}</span></div>
+      <div class="report-row"><span class="report-key">Regularity</span><span class="report-val">${regularity}</span></div>
+      <div class="report-row"><span class="report-key">Next period (est.)</span><span class="report-val">${np ? np.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}) : 'N/A'}</span></div>
+    </div>
+    <div class="report-section">
+      <h3>Symptoms & Wellbeing</h3>
+      <div class="report-row"><span class="report-key">Average pain level</span><span class="report-val">${avgPain}/10</span></div>
+      <div class="report-row"><span class="report-key">Most common mood</span><span class="report-val">${topMood ? topMood[0] : 'N/A'}</span></div>
+      <div class="report-row"><span class="report-key">Most common flow</span><span class="report-val">${topFlow()}</span></div>
+    </div>
+    <div class="report-section">
+      <h3>Insights</h3>
+      ${insights.map(i=>`<div class="insight-box">${i}</div>`).join('')}
+    </div>`;
+}
+
+function topFlow() {
+  const flows = cycles.map(c=>c.flow).filter(Boolean);
+  const count = flows.reduce((a,f)=>{a[f]=(a[f]||0)+1;return a;},{});
+  const top = Object.entries(count).sort((a,b)=>b[1]-a[1])[0];
+  return top ? top[0] : 'N/A';
+}
+
+// ─── EXPORT ───
+window.exportReport = () => {
+  if (!cycles.length) { toast('No data to export'); return; }
+  const cl = cycleLengths();
+  const lines = [
+    'LUNA CYCLE TRACKER — HEALTH REPORT',
+    '====================================',
+    `Generated: ${new Date().toLocaleDateString()}`,
+    `User: ${currentUser.displayName || currentUser.email}`,
+    '',
+    'CYCLE OVERVIEW',
+    '--------------',
+    `Total cycles logged: ${cycles.length}`,
+    `Average cycle length: ${avgCycleLen()} days`,
+    `Average period duration: ${avgPeriodDays()} days`,
+    `Shortest cycle: ${cl.length ? Math.min(...cl)+' days' : 'N/A'}`,
+    `Longest cycle: ${cl.length ? Math.max(...cl)+' days' : 'N/A'}`,
+    `Next period (est.): ${nextPeriod() ? nextPeriod().toLocaleDateString() : 'N/A'}`,
+    '',
+    'CYCLE LOG',
+    '---------',
+    ...cycles.map(c => `${c.startDate} – ${c.endDate || c.startDate} | Flow: ${c.flow} | Pain: ${c.pain||0}/10 | Mood: ${c.mood||'-'} | Symptoms: ${c.symptoms||'-'}`)
+  ];
+  const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'luna-cycle-report.txt';
+  a.click();
+};
+
+// ─── TABS ───
+window.switchTab = (name) => {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    const names = ['log','calendar','stats','report','settings'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  if (name === 'calendar') renderCalendar();
+};
+
+// ─── TOAST ───
+window.toast = (msg) => {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2600);
+};
+
+// ─── INIT DATE ───
+document.getElementById('logStart').value = fmt(new Date());
+</script>
+</body>
+</html>
